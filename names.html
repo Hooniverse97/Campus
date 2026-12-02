@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이름 외우기 타이머 - 2026 AM캠퍼스 사역자 워크샵</title>
+<style>
+  :root{
+    --red:#E60012;
+    --red-dark:#B3000E;
+    --bg:#0F1115;
+    --text:#F5F6FA;
+    --muted:#A0A8BC;
+    --yellow:#F5B301;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;font-family:'Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif;background:radial-gradient(ellipse at top,#1a1f2b 0%,var(--bg) 60%);color:var(--text)}
+
+  header{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;padding:14px 28px;background:linear-gradient(180deg,rgba(23,27,36,0.96),rgba(15,17,21,0.75));border-bottom:3px solid var(--red);z-index:30;backdrop-filter:blur(6px)}
+  .brand .title{font-size:22px;font-weight:900;letter-spacing:-0.5px}
+  .brand .sub{font-size:13px;font-weight:700;color:var(--red);margin-top:3px}
+  .logo{height:44px}
+
+  /* Floating chips layer (background) */
+  .stage{position:absolute;inset:0;overflow:hidden;z-index:1}
+  .stage::before{
+    content:"";position:absolute;inset:0;
+    background:
+      radial-gradient(circle at 20% 30%,rgba(230,0,18,0.08),transparent 40%),
+      radial-gradient(circle at 80% 70%,rgba(230,0,18,0.06),transparent 45%);
+    pointer-events:none;
+  }
+  .chip{
+    position:absolute;
+    display:flex;align-items:center;gap:10px;
+    padding:11px 18px;
+    background:linear-gradient(135deg,rgba(30,35,48,0.88),rgba(22,26,34,0.88));
+    border:1.5px solid rgba(230,0,18,0.3);
+    border-radius:999px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.4);
+    white-space:nowrap;will-change:transform;user-select:none;
+    opacity:0.85;
+  }
+  .chip .org{
+    font-size:12px;font-weight:900;letter-spacing:0.5px;
+    color:#fff;background:var(--red);
+    padding:3px 9px;border-radius:999px;
+  }
+  .chip .name{font-size:17px;font-weight:800;letter-spacing:-0.3px;color:var(--text)}
+  .chip.big .name{font-size:22px}
+  .chip.small .name{font-size:14px}
+  .chip.small{padding:8px 13px;opacity:0.7}
+  .chip.big{opacity:0.95}
+
+  /* Center timer panel */
+  .timer-wrap{
+    position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+    z-index:10;
+    display:flex;flex-direction:column;align-items:center;gap:26px;
+    padding:36px 48px 32px;
+    background:radial-gradient(ellipse at center,rgba(15,17,21,0.92) 0%,rgba(15,17,21,0.75) 70%,rgba(15,17,21,0) 100%);
+    pointer-events:none;
+  }
+  .timer-wrap > *{pointer-events:auto}
+
+  .presets{display:flex;gap:12px}
+  .preset{background:rgba(30,35,48,0.9);border:2px solid #272E3F;border-radius:14px;padding:12px 26px;font-size:18px;font-weight:900;color:var(--text);cursor:pointer;font-family:inherit;transition:all .18s;backdrop-filter:blur(6px)}
+  .preset:hover{border-color:var(--red);transform:translateY(-2px)}
+  .preset.active{background:var(--red);border-color:var(--red);color:#fff}
+
+  .ring-wrap{position:relative;width:min(56vmin,480px);height:min(56vmin,480px);display:flex;align-items:center;justify-content:center}
+  .ring{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;filter:drop-shadow(0 0 30px rgba(230,0,18,0.25))}
+  .ring circle{fill:none;stroke-width:6;transform:rotate(-90deg);transform-origin:50% 50%;transition:stroke-dashoffset 1s linear}
+  .display{
+    font-size:clamp(90px,15vw,180px);
+    font-weight:900;letter-spacing:-4px;
+    font-variant-numeric:tabular-nums;line-height:1;
+    text-shadow:0 8px 50px rgba(230,0,18,0.5);
+    transition:color .2s;
+  }
+  .display.warn{color:var(--yellow)}
+  .display.danger{color:var(--red);animation:pulse 1s ease-in-out infinite}
+  .display.done{color:var(--red)}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+
+  .controls{display:flex;gap:12px}
+  .btn{background:rgba(30,35,48,0.9);border:2px solid #272E3F;border-radius:12px;padding:12px 28px;font-size:16px;font-weight:800;color:var(--text);cursor:pointer;font-family:inherit;transition:all .15s;backdrop-filter:blur(6px)}
+  .btn:hover{border-color:var(--red)}
+  .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+  .btn.primary:hover{background:var(--red-dark)}
+  .btn:disabled{opacity:0.4;cursor:not-allowed}
+
+  /* Done overlay */
+  .done-overlay{position:fixed;inset:0;background:rgba(230,0,18,0.94);display:none;align-items:center;justify-content:center;flex-direction:column;z-index:50;animation:fadeIn .3s}
+  .done-overlay.show{display:flex}
+  .done-overlay h1{font-size:clamp(120px,22vw,300px);font-weight:900;color:#fff;letter-spacing:-6px;animation:bounce 1s ease-in-out infinite;text-shadow:0 10px 40px rgba(0,0,0,0.3)}
+  .done-overlay p{font-size:28px;font-weight:800;color:#fff;margin-top:16px}
+  .done-overlay .btn{margin-top:36px;background:#fff;color:var(--red);border-color:#fff;font-size:20px;padding:16px 44px}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes bounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-20px) scale(1.05)}}
+
+  @media (max-width:640px){
+    .brand .title{font-size:16px}
+    .brand .sub{font-size:11px}
+    .logo{height:34px}
+    .chip{padding:8px 12px}
+    .chip .name{font-size:14px}
+    .chip.big .name{font-size:17px}
+    .chip.small .name{font-size:12px}
+    .chip .org{font-size:10px;padding:2px 6px}
+    .timer-wrap{padding:20px 20px 16px;gap:16px}
+    .preset{padding:9px 16px;font-size:15px}
+    .btn{padding:10px 18px;font-size:14px}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="title">이름 외우기 타이머</div>
+    <div class="sub">2026 AM캠퍼스 사역자 워크샵</div>
+  </div>
+  <img src="logo.png" alt="E-LAND ASIAN MISSION" class="logo">
+</header>
+
+<div class="stage" id="stage"></div>
+
+<div class="timer-wrap">
+  <div class="presets">
+    <button class="preset" data-min="1">1분</button>
+    <button class="preset" data-min="3">3분</button>
+    <button class="preset" data-min="5">5분</button>
+  </div>
+
+  <div class="ring-wrap">
+    <svg class="ring" viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="94" stroke="rgba(255,255,255,0.08)"/>
+      <circle id="progress" cx="100" cy="100" r="94" stroke="#E60012" stroke-linecap="round"/>
+    </svg>
+    <div class="display" id="display">00:00</div>
+  </div>
+
+  <div class="controls">
+    <button class="btn primary" id="startBtn" disabled>시작</button>
+    <button class="btn" id="pauseBtn" disabled>일시정지</button>
+    <button class="btn" id="resetBtn" disabled>리셋</button>
+  </div>
+</div>
+
+<div class="done-overlay" id="doneOverlay">
+  <h1>끝~!!</h1>
+  <p>시간이 다 되었습니다</p>
+  <button class="btn" id="closeOverlay">확인</button>
+</div>
+
+<script>
+const PEOPLE = [
+  ["CCC","박성관"],["YWAM","손지원"],["CCC","이호운"],["CCC","김은철"],["CCC","서은수"],
+  ["CMI","오창현"],["DFC","박민종"],["ESF","김지윤"],["CCC","강동일"],["ESF","김종윤"],
+  ["CCC","강민석"],["CCC","김주현"],["CCC","오찬양"],["DFC","김정화"],["SFC","김대호"],
+  ["DSM","오예은"],["CCC","강성철"],["CMI","장인철"],["CCC","김문찬"],["CCC","형동희"],
+  ["CCC","강혜현"],["IVF","나영철"],["DSM","배은현"],["CCC","윤준우"],["YWAM","강보라"],
+  ["CCC","염영섭"],["CCC","허창무"],["CCC","최은지"],["DSM","이중영"],["SFC","배재준"],
+  ["CCC","이종훈"],["JDM","문요한"],["CCC","김율례"],["CCC","성동권"],["CCC","윤희영"],
+  ["DSM","이하경"],["IVF","백재선"],["ESF","김예송"],["CCC","장경철"],["DSM","김미소"],
+  ["CCC","김성국"],["CCC","김광연"],["CCC","정미아"],["ESF","진용화"],["YWAM","백종민"],
+  ["CCC","배재성"],["CCC","장주혜"],["CCC","박준산"],["CCC","박정길"],["JDM","김상엽"],
+  ["DFC","국영주"],["ESF","이은영"],["JDM","유규현"],["CCC","김태균"],["JDM","임장현"],
+  ["JOY","신수현"],["SFC","손지혜"],["JDM","이진실"],["JDM","박지인"]
+];
+
+const ORG_COLORS = {
+  CCC:"#E60012", YWAM:"#F59E0B", CMI:"#8B5CF6", DFC:"#10B981",
+  ESF:"#3B82F6", SFC:"#EC4899", DSM:"#F5B301", IVF:"#06B6D4",
+  JDM:"#EF4444", JOY:"#A855F7"
+};
+
+const stage = document.getElementById('stage');
+let W = window.innerWidth, H = window.innerHeight;
+
+function pick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function rand(a,b){return a + Math.random()*(b-a)}
+
+const items = [];
+
+function makeChip(org, name){
+  const el = document.createElement('div');
+  const size = pick(['small','','','big']);
+  el.className = 'chip ' + size;
+  const color = ORG_COLORS[org] || '#E60012';
+  el.style.borderColor = color + '88';
+  el.style.boxShadow = `0 8px 24px rgba(0,0,0,0.4), 0 0 20px ${color}22`;
+  el.innerHTML = `<span class="org" style="background:${color}">${org}</span><span class="name">${name}</span>`;
+  stage.appendChild(el);
+
+  const r = el.getBoundingClientRect();
+  const w = r.width, h = r.height;
+  const x = Math.random() * Math.max(1, W - w);
+  const y = Math.random() * Math.max(1, H - h - 80) + 60;
+  const sp = rand(0.25, 0.8);
+  const a = Math.random() * Math.PI * 2;
+  return { el, x, y, vx: Math.cos(a)*sp, vy: Math.sin(a)*sp, w, h };
+}
+
+function initChips(){
+  stage.innerHTML = '';
+  items.length = 0;
+  PEOPLE.forEach(([o,n]) => items.push(makeChip(o,n)));
+  requestAnimationFrame(()=>{
+    items.forEach(it=>{
+      const r = it.el.getBoundingClientRect();
+      it.w = r.width; it.h = r.height;
+      if(it.x + it.w > W) it.x = W - it.w;
+      if(it.y + it.h > H) it.y = H - it.h;
+      it.el.style.transform = `translate(${it.x}px, ${it.y}px)`;
+    });
+  });
+}
+
+function animate(){
+  for(const it of items){
+    it.x += it.vx;
+    it.y += it.vy;
+    if(it.x <= 0){ it.x = 0; it.vx = Math.abs(it.vx); }
+    else if(it.x + it.w >= W){ it.x = W - it.w; it.vx = -Math.abs(it.vx); }
+    if(it.y <= 60){ it.y = 60; it.vy = Math.abs(it.vy); }
+    else if(it.y + it.h >= H){ it.y = H - it.h; it.vy = -Math.abs(it.vy); }
+    it.el.style.transform = `translate(${it.x}px, ${it.y}px)`;
+  }
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', ()=>{
+  W = window.innerWidth; H = window.innerHeight;
+});
+
+initChips();
+animate();
+
+/* ===== Timer ===== */
+const display = document.getElementById('display');
+const progress = document.getElementById('progress');
+const CIRC = 2 * Math.PI * 94;
+progress.setAttribute('stroke-dasharray', CIRC);
+progress.setAttribute('stroke-dashoffset', 0);
+
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const presets = document.querySelectorAll('.preset');
+const overlay = document.getElementById('doneOverlay');
+const closeOverlay = document.getElementById('closeOverlay');
+
+let totalSec = 0, remainMs = 0, endAt = 0, timerId = null, running = false;
+
+function fmt(ms){
+  const s = Math.max(0, Math.ceil(ms/1000));
+  return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+}
+function render(){
+  display.textContent = fmt(remainMs);
+  const ratio = totalSec > 0 ? (remainMs/1000) / totalSec : 0;
+  progress.setAttribute('stroke-dashoffset', CIRC * (1 - ratio));
+  display.classList.remove('warn','danger','done');
+  const sec = remainMs/1000;
+  if(sec <= 10 && sec > 0) display.classList.add('danger');
+  else if(sec <= 30 && sec > 10) display.classList.add('warn');
+}
+function tick(){
+  remainMs = endAt - Date.now();
+  if(remainMs <= 0){ remainMs = 0; render(); finish(); return; }
+  render();
+}
+function setPreset(min){
+  totalSec = min * 60;
+  remainMs = totalSec * 1000;
+  render();
+  startBtn.disabled = false; pauseBtn.disabled = true; resetBtn.disabled = false;
+  presets.forEach(p => p.classList.toggle('active', +p.dataset.min === min));
+}
+function start(){
+  if(remainMs <= 0) return;
+  try { speechSynthesis.getVoices(); const u = new SpeechSynthesisUtterance(''); speechSynthesis.speak(u); } catch(e){}
+  endAt = Date.now() + remainMs;
+  running = true;
+  timerId = setInterval(tick, 200);
+  startBtn.disabled = true; pauseBtn.disabled = false;
+}
+function pause(){
+  if(!running) return;
+  clearInterval(timerId); running = false;
+  remainMs = endAt - Date.now();
+  startBtn.disabled = false; pauseBtn.disabled = true;
+  startBtn.textContent = '계속';
+}
+function reset(){
+  clearInterval(timerId); running = false;
+  remainMs = totalSec * 1000;
+  render();
+  startBtn.disabled = totalSec === 0;
+  pauseBtn.disabled = true;
+  startBtn.textContent = '시작';
+}
+function finish(){
+  clearInterval(timerId); running = false;
+  display.classList.add('done');
+  overlay.classList.add('show');
+  speak('끝'); setTimeout(()=>speak('끝'), 700);
+  startBtn.disabled = true; pauseBtn.disabled = true;
+  startBtn.textContent = '시작';
+}
+function speak(text){
+  try{
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang='ko-KR'; u.rate=0.9; u.pitch=1.3; u.volume=1;
+    const voices = speechSynthesis.getVoices();
+    const ko = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('ko'));
+    if(ko) u.voice = ko;
+    speechSynthesis.speak(u);
+  }catch(e){}
+  try{
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    [0,180,360].forEach(d=>{
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type='sine'; o.frequency.value=880; g.gain.value=0.0001;
+      o.connect(g).connect(ctx.destination);
+      const t = ctx.currentTime + d/1000;
+      g.gain.exponentialRampToValueAtTime(0.4, t+0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, t+0.18);
+      o.start(t); o.stop(t+0.2);
+    });
+  }catch(e){}
+}
+
+presets.forEach(p => p.addEventListener('click', ()=>{
+  reset(); setPreset(+p.dataset.min); startBtn.textContent = '시작';
+}));
+startBtn.addEventListener('click', start);
+pauseBtn.addEventListener('click', pause);
+resetBtn.addEventListener('click', ()=>{ reset(); startBtn.textContent='시작'; });
+closeOverlay.addEventListener('click', ()=>{
+  overlay.classList.remove('show');
+  try{ speechSynthesis.cancel(); }catch(e){}
+  reset();
+});
+
+if('speechSynthesis' in window){ speechSynthesis.onvoiceschanged = ()=>speechSynthesis.getVoices(); speechSynthesis.getVoices(); }
+render();
+</script>
+</body>
+</html>
